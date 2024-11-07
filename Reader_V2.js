@@ -208,7 +208,7 @@ class GalleryPage {
     }
 
     getImagePageFromDOM(dom) {
-        const imageDiv = dom.getElementsByClassName("gt100")[0];
+        const imageDiv = dom.getElementsByClassName("gt200")[0];
         const imageWidgets = imageDiv.getElementsByTagName("a");
         for (let i = 0; i < imageWidgets.length; i++) {
             const imageWidget = imageWidgets[i];
@@ -246,7 +246,7 @@ class GalleryPage {
         this.callStack.push(imageWidget);
         const url = this.url;
         GET.call(this, url, function (d) {
-            const imageDiv = d.getElementsByClassName("gt100")[0];
+            const imageDiv = d.getElementsByClassName("gt200")[0];
             const imageWidgets = imageDiv.getElementsByTagName("a");
             for (let i = 0; i < imageWidgets.length; i++) {
                 const imageWidget = imageWidgets[i];
