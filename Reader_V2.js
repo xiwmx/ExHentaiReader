@@ -11,6 +11,11 @@ function getOffsetTopByBody(el) {
     return offsetTop
 }
 
+function getDeviceWidth() {
+    const layoutWidth = document.documentElement.clientWidth || document.body.clientWidth;
+    return layoutWidth || window.innerWidth
+}
+
 function scrollBack(ele, backPix) {
     if (ele.scrollHeight - ele.scrollTop === ele.clientHeight) {
         ele.scrollTop -= backPix
@@ -61,16 +66,62 @@ function unlockScroll(ele) {
     document.body.classList.remove("fixed")
 }
 
+function findGetParameter(parameterName) {
+    var result = null,
+        tmp = [];
+    var items = location.search.substr(1).split("&");
+    for (var index = 0; index < items.length; index++) {
+        tmp = items[index].split("=");
+        if (tmp[0] === parameterName) result = decodeURIComponent(tmp[1]);
+    }
+    return result;
+}
+
+function getImagePerPage(url) {
+    return new Promise((resolve, reject) => {
+        GET.call(this, url, function(d) {
+            try {
+                let pageNum = 0
+
+                const gpc = d.getElementsByClassName("gpc")[0]
+
+                if (gpc) {
+                    const paginationIndexs = gpc.innerText.match(/(\d+) - (\d+) of/)
+
+                    if (paginationIndexs) {
+                        pageNum =
+                            Number(paginationIndexs[2]) -
+                            Number(paginationIndexs[1]) +
+                            1
+                    }
+                }
+
+                if (!pageNum) {
+                    const gt200 = d.getElementsByClassName("gt200")[0]
+                    pageNum = gt200 ? gt200.children.length : 0
+                }
+
+                resolve(pageNum)
+            } catch (e) {
+                reject(e)
+            }
+        }, "html")
+    })
+}
+
 class GalleryInformation {
-    constructor() {
+    constructor(imgPerPage = 0) {
         if (!this.isGallery) {
             return
         }
         const title = !!document.getElementById("gn") ? document.getElementById("gn").innerText : "";
         const cover = !!document.getElementById("gd1") ? document.getElementById("gd1").innerHTML.match(/url\((.*)\)/i)[1] : "";
         const infoDOMS = !!document.getElementById("gdd") ? document.getElementById("gdd").getElementsByTagName("tr") : [];
-        const imgPerPage = document.getElementsByClassName("gpc")[0] && document.getElementsByClassName("gpc")[0].innerText.match(/(\d*?) - (\d*?) of/) ? Number(document.getElementsByClassName("gpc")[0].innerText.match(/(\d*?) - (\d*?) of/)[2]) : document.getElementsByClassName("gdtm").length || document.getElementsByClassName("reader-img").length;
         const galleryUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+        const currentPageParam = findGetParameter("p");
+        const currentImageParam = findGetParameter("i");
+        const currentPage = currentPageParam === null ? NaN : Number(currentPageParam);
+        const currentImage = currentImageParam === null ? NaN : Number(currentImageParam);
         const metaInfo = {};
         for (let meta of infoDOMS) {
             const key = !!meta.children[0] ? meta.children[0].innerText.toLowerCase().replace(" ", "").replace(":", "") : "";
@@ -90,7 +141,31 @@ class GalleryInformation {
         this.url = galleryUrl;
         this.imgPerPage = imgPerPage;
         this.imageNum = Number(metaInfo["length"].match(/\d*/)[0]);
+        // i is a 1-based image number from the jump slider; p remains the gallery page fallback.
+        if (Number.isNaN(currentImage)) {
+            this.curPage = Number.isNaN(currentPage) ? 0 : Math.max(0, Math.min(currentPage, pages - 1));
+            this.startIndex = this.curPage * this.imgPerPage
+        } else {
+            this.startIndex = Math.max(0, Math.min(currentImage - 1, this.imageNum - 1));
+            this.curPage = Math.floor(this.startIndex / this.imgPerPage)
+        }
         print("GalleryInformation:", this)
+    }
+
+    static init(){
+        if (!/\/e(x|-)hentai\.org\/g\//.test(window.location.href)) {
+            return Promise.resolve(new GalleryInformation)
+        }
+
+        const galleryUrl =
+            window.location.protocol +
+            "//" +
+            window.location.host +
+            window.location.pathname
+
+        return getImagePerPage(galleryUrl).then(function(imgPerPage) {
+            return new GalleryInformation(imgPerPage)
+        })
     }
 
     get isGallery() {
@@ -268,15 +343,20 @@ class ImageParser {
     constructor(information) {
         const imageNum = information.imageNum;
         const pageNum = information.pageNum;
+        const currentPage = information.curPage
         let galleryPages = [];
-        for (let i = 0; i < pageNum; i++) {
+        for (let i = currentPage; i < pageNum; i++) {
             const pageUrl = information.url + "?p=" + i.toString();
             galleryPages.push(new GalleryPage(i, information.imgPerPage, pageUrl))
         }
         this.imageNum = imageNum;
         this.imgPerPage = information.imgPerPage;
         this.galleryPages = galleryPages;
-        this.galleryPages[0].getImagePageFromDOM(document.body)
+        this.startIndex = information.startIndex
+        this.startPages = currentPage
+        if (this.galleryPages.length > 0) {
+            this.galleryPages[0].getImagePageFromDOM(document.body)
+        }
     }
 }
 
@@ -348,17 +428,18 @@ class Config {
 }
 
 class ImageWidget {
-    constructor(webStructure, pageInfo, imgInfo, index, parent, containerWidth) {
+    constructor(webStructure, pageInfo, imgInfo, index, parent) {
         if (index !== imgInfo.index) {
             throw new Error(`ImageWidget index:${index} do not match ImageMeta index:${imgInfo.index} `)
         }
         const blankImageUrl = "//ehgt.org/g/blank.gif";
-        const width = containerWidth;
-        imgInfo.containerWidth = containerWidth;
+        const width = getDeviceWidth();
+        imgInfo.containerWidth = width;
         imgInfo.imageWidget = this;
         const height = width / imgInfo.width * imgInfo.height;
         const container = document.createElement("div");
         container.className = "image-container";
+        container.style.width = `${width}px`;
         const loadingBox = document.createElement("div");
         loadingBox.className = "loading-box";
         const img = document.createElement("img");
@@ -413,7 +494,7 @@ class ImageWidget {
         this.imgLine = line;
         this.loadingBox = loadingBox;
         this.imageContainer = container;
-        this.containerWidth = containerWidth;
+        this.containerWidth = width;
         this.blankImageUrl = blankImageUrl;
         this.pos = getOffsetTopByBody(this.img) || -1;
         this._waitingTime = 2e3
@@ -527,11 +608,14 @@ class ImageWidget {
     updateArea() {
         const display = this.img.style.display;
         this.img.style.display = "none";
-        const containerWidth = this.imgInfo.containerWidth;
+        const containerWidth = getDeviceWidth();
         const width = containerWidth;
         const height = containerWidth / this.imgInfo.width * this.imgInfo.height;
+        this.containerWidth = containerWidth;
+        this.imgInfo.containerWidth = containerWidth;
         this.img.style.height = `${height}px`;
         this.img.style.width = `${width}px`;
+        this.imageContainer.style.width = `${width}px`;
         this.img.style.display = display;
         this.callPosRefresh()
     }
@@ -893,6 +977,56 @@ class WebStructure {
         document.location.href = document.location.href
     }
 
+    getImageJumpDOM() {
+        const information = this.galleryInformation;
+        const jumpBox = document.createElement("div");
+        const sliderBox = document.createElement("div");
+        const slider = document.createElement("input");
+        const imageLabel = document.createElement("span");
+        const imageNum = information.imageNum || 1;
+        const currentImage = (information.startIndex || 0) + 1;
+
+        jumpBox.setAttribute("class", "reader-menu-image-jump reader-menu-config-font");
+        jumpBox.setAttribute("style", "width:100%;display:flex;align-items:center;justify-content:center;padding:18px 0 8px;box-sizing:border-box;");
+        sliderBox.setAttribute("class", "reader-menu-image-jump-slider-box");
+        sliderBox.setAttribute("style", "width:92%;display:flex;align-items:center;justify-content:center;");
+        slider.setAttribute("class", "reader-menu-image-jump-slider");
+        slider.setAttribute("style", "width:72%;padding:15px;box-sizing:border-box;");
+        slider.setAttribute("type", "range");
+        slider.setAttribute("min", "1");
+        slider.setAttribute("max", imageNum);
+        slider.setAttribute("step", "1");
+        slider.value = currentImage;
+        imageLabel.setAttribute("class", "reader-menu-image-jump-label");
+        imageLabel.setAttribute("style", "display:inline-block;width:24%;text-align:center;");
+        imageLabel.innerText = `${currentImage} / ${imageNum}`;
+
+        slider.oninput = e => {
+            imageLabel.innerText = `${e.target.value} / ${imageNum}`
+        };
+        slider.onchange = e => {
+            this.jumpToImage(Number(e.target.value) - 1)
+        };
+
+        sliderBox.appendChild(slider);
+        sliderBox.appendChild(imageLabel);
+        jumpBox.appendChild(sliderBox);
+        return jumpBox
+    }
+
+    jumpToImage(imageIndex) {
+        const information = this.galleryInformation;
+        const imageNum = information.imageNum || 1;
+        const targetImage = Math.max(0, Math.min(imageIndex, imageNum - 1));
+        const targetPage = Math.floor(targetImage / information.imgPerPage);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("originalReader");
+        // The host page can only render thumbnails by page, so keep p and add i for exact image offset.
+        url.searchParams.set("p", targetPage);
+        url.searchParams.set("i", targetImage + 1);
+        window.location.href = url.toString()
+    }
+
     initConfigStucture(configProxy) {
         this.configProxy = configProxy;
         const configContainer = document.createElement("div");
@@ -938,6 +1072,8 @@ class WebStructure {
         topMenu.setAttribute("id", "top-menu");
         bottomMenu.setAttribute("class", "reader-menu bottom-hidden");
         bottomMenu.setAttribute("id", "bottom-menu");
+        // Inline flex keeps the slider above the icons even if the external CSS loads later.
+        bottomMenu.setAttribute("style", "display:flex;flex-flow:column nowrap;align-items:center;justify-content:center;");
         this._topMenu = topMenu;
         this._bottomMenu = bottomMenu;
         document.body.appendChild(bottomMenu);
@@ -989,10 +1125,17 @@ class WebStructure {
         iconReset.onclick = () => {
             this.resetReader()
         };
-        bottomMenu.appendChild(iconSettings);
-        bottomMenu.appendChild(iconReset);
-        bottomMenu.appendChild(iconOriginal);
-        bottomMenu.appendChild(iconComments)
+        const iconBox = document.createElement("div");
+        iconBox.setAttribute("class", "reader-menu-icon-box");
+        iconBox.setAttribute("style", "width:100%;display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-around;");
+        iconBox.appendChild(iconSettings);
+        iconBox.appendChild(iconReset);
+        iconBox.appendChild(iconOriginal);
+        iconBox.appendChild(iconComments);
+        if (this.isGallery) {
+            bottomMenu.appendChild(this.getImageJumpDOM())
+        }
+        bottomMenu.appendChild(iconBox)
     }
 
     showMenu() {
@@ -1042,29 +1185,49 @@ class WebStructure {
         const container = document.getElementById("gdt");
         const containerStyle = "padding:0px;width:100%;max-width:none;margin:0px;";
         container.style = containerStyle;
-        const containerWidth = document.body.clientWidth;
         const readerContainer = document.createElement("div");
         readerContainer.setAttribute("id", "gdt");
         readerContainer.style = containerStyle;
         this.container = readerContainer;
         const imageWidgets = [];
         const loadQueue = [];
-        for (let i = 0; i < imageNum; i++) {
-            const numOfPage = Math.floor(i / imageParser.imgPerPage);
+        const startIndex = imageParser.startIndex
+        this.startIndex = startIndex;
+        for (let i = startIndex; i < imageNum; i++) {
+            // startIndex may be mid-page, so map absolute image indexes back to fetched gallery pages.
+            const numOfPage = Math.floor(i / imageParser.imgPerPage) - imageParser.startPages;
             const index = i % imageParser.imgPerPage;
-            const imgwidget = new ImageWidget(this, imageParser.galleryPages[numOfPage], imageParser.galleryPages[numOfPage].images[index], i, readerContainer, containerWidth);
+            const imgwidget = new ImageWidget(this, imageParser.galleryPages[numOfPage], imageParser.galleryPages[numOfPage].images[index], i, readerContainer);
             imageWidgets.push(imgwidget);
-            loadQueue.push([i, imgwidget])
+            loadQueue.push([i - startIndex, imgwidget])
         }
         this.imageWidgets = imageWidgets;
         this.loadQueue = loadQueue;
         this.galleryPages = imageParser.galleryPages;
         container.parentElement.insertBefore(readerContainer, container);
-        container.parentElement.removeChild(container)
+        container.parentElement.removeChild(container);
+        this.listenResize()
+    }
+
+    listenResize() {
+        let timer = null;
+        const resize = () => {
+            clearTimeout(timer);
+            timer = setTimeout(this.updateImageAreas.bind(this), 100)
+        };
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", resize)
+    }
+
+    updateImageAreas() {
+        for (let imageWidget of this.imageWidgets) {
+            imageWidget.updateArea()
+        }
     }
 
     updatePosAfter(index) {
-        for (let i = index; i < this.imageWidgets.length; i++) {
+        const widgetIndex = Math.max(0, index - (this.startIndex || 0));
+        for (let i = widgetIndex; i < this.imageWidgets.length; i++) {
             if (this.imageWidgets[i].img.style.display == "none") {
                 return
             }
@@ -1114,13 +1277,20 @@ class WebStructure {
         styleText += "input#newtagfield,input#newtagbutton{line-height:normal;}";
         styleText += "input#newtagfield{width:70%;}";
         styleText += "input#newtagbutton{width:auto;}";
+        styleText += "#bottom-menu{height:220px;display:flex;flex-flow:column nowrap;align-items:center;justify-content:center;}";
+        styleText += ".reader-menu-icon-box{width:100%;display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-around;}";
+        styleText += ".reader-menu-image-jump{width:100%;display:flex;align-items:center;justify-content:center;padding:18px 0 8px;}";
+        styleText += ".reader-menu-image-jump-slider-box{display:flex;align-items:center;justify-content:center;}";
+        styleText += ".reader-menu-image-jump-slider{padding:15px;}";
+        styleText += ".reader-menu-image-jump-label{display:inline-block;text-align:center;color:#f1f1f1;font-size:25px}";
         style.innerHTML = styleText;
         document.head.appendChild(style)
     }
 
     isFirstLoadFinished() {
         let isFinished = true;
-        for (let i = 0; i < Math.min(this.config.lazyLoadingSize, this.galleryInformation.imageNum); i++) {
+        const totalImgNum = this.galleryInformation.imageNum - this.galleryInformation.startIndex
+        for (let i = 0; i < Math.min(this.config.lazyLoadingSize, totalImgNum); i++) {
             if (!this.imageWidgets[i].isLoaded) {
                 isFinished = false;
                 break
@@ -1342,23 +1512,24 @@ if (isLoadOrigin) {
 if (!isLoadOrigin) {
     var config = new Config(document.getElementById("exReader"));
     var configProxy = new ConfigProxy(config);
-    var galleryInformation = new GalleryInformation;
-    var webStructure = new WebStructure(configProxy, galleryInformation);
-    if (config.isOpenBlank && /e(x|-)hentai.org\/($|tag|\?)/.test(document.location.href)) {
-        webStructure.blankHyperlink()
-    }
-    if (config.isTranslate) {
-        webStructure.translate()
-    }
-    if (webStructure.isGallery) {
-        webStructure.scollToTop();
-        webStructure.loadStyleFile();
-        webStructure.rebuildMobileStructure(config, galleryInformation);
-        webStructure.initMenuStructure(configProxy);
-        var imageParser = new ImageParser(galleryInformation);
-        webStructure.initImageStructure(imageParser);
-        var actionListener = new ActionListener(config, webStructure);
-        actionListener.listenScroll();
-        actionListener.listenTouch()
-    }
+    GalleryInformation.init().then(function(galleryInformation) {
+        var webStructure = new WebStructure(configProxy, galleryInformation);
+        if (config.isOpenBlank && /e(x|-)hentai.org\/($|tag|\?)/.test(document.location.href)) {
+            webStructure.blankHyperlink()
+        }
+        if (config.isTranslate) {
+            webStructure.translate()
+        }
+        if (webStructure.isGallery) {
+            webStructure.scollToTop();
+            webStructure.loadStyleFile();
+            webStructure.rebuildMobileStructure(config, galleryInformation);
+            webStructure.initMenuStructure(configProxy);
+            var imageParser = new ImageParser(galleryInformation);
+            webStructure.initImageStructure(imageParser);
+            var actionListener = new ActionListener(config, webStructure);
+            actionListener.listenScroll();
+            actionListener.listenTouch()
+        }
+    })
 }
