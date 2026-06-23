@@ -11,6 +11,11 @@ function getOffsetTopByBody(el) {
     return offsetTop
 }
 
+function getDeviceWidth() {
+    const layoutWidth = document.documentElement.clientWidth || document.body.clientWidth;
+    return layoutWidth || window.innerWidth
+}
+
 function scrollBack(ele, backPix) {
     if (ele.scrollHeight - ele.scrollTop === ele.clientHeight) {
         ele.scrollTop -= backPix
@@ -423,17 +428,18 @@ class Config {
 }
 
 class ImageWidget {
-    constructor(webStructure, pageInfo, imgInfo, index, parent, containerWidth) {
+    constructor(webStructure, pageInfo, imgInfo, index, parent) {
         if (index !== imgInfo.index) {
             throw new Error(`ImageWidget index:${index} do not match ImageMeta index:${imgInfo.index} `)
         }
         const blankImageUrl = "//ehgt.org/g/blank.gif";
-        const width = containerWidth;
-        imgInfo.containerWidth = containerWidth;
+        const width = getDeviceWidth();
+        imgInfo.containerWidth = width;
         imgInfo.imageWidget = this;
         const height = width / imgInfo.width * imgInfo.height;
         const container = document.createElement("div");
         container.className = "image-container";
+        container.style.width = `${width}px`;
         const loadingBox = document.createElement("div");
         loadingBox.className = "loading-box";
         const img = document.createElement("img");
@@ -488,7 +494,7 @@ class ImageWidget {
         this.imgLine = line;
         this.loadingBox = loadingBox;
         this.imageContainer = container;
-        this.containerWidth = containerWidth;
+        this.containerWidth = width;
         this.blankImageUrl = blankImageUrl;
         this.pos = getOffsetTopByBody(this.img) || -1;
         this._waitingTime = 2e3
@@ -602,11 +608,14 @@ class ImageWidget {
     updateArea() {
         const display = this.img.style.display;
         this.img.style.display = "none";
-        const containerWidth = this.imgInfo.containerWidth;
+        const containerWidth = getDeviceWidth();
         const width = containerWidth;
         const height = containerWidth / this.imgInfo.width * this.imgInfo.height;
+        this.containerWidth = containerWidth;
+        this.imgInfo.containerWidth = containerWidth;
         this.img.style.height = `${height}px`;
         this.img.style.width = `${width}px`;
+        this.imageContainer.style.width = `${width}px`;
         this.img.style.display = display;
         this.callPosRefresh()
     }
@@ -1176,7 +1185,6 @@ class WebStructure {
         const container = document.getElementById("gdt");
         const containerStyle = "padding:0px;width:100%;max-width:none;margin:0px;";
         container.style = containerStyle;
-        const containerWidth = document.body.clientWidth;
         const readerContainer = document.createElement("div");
         readerContainer.setAttribute("id", "gdt");
         readerContainer.style = containerStyle;
@@ -1189,7 +1197,7 @@ class WebStructure {
             // startIndex may be mid-page, so map absolute image indexes back to fetched gallery pages.
             const numOfPage = Math.floor(i / imageParser.imgPerPage) - imageParser.startPages;
             const index = i % imageParser.imgPerPage;
-            const imgwidget = new ImageWidget(this, imageParser.galleryPages[numOfPage], imageParser.galleryPages[numOfPage].images[index], i, readerContainer, containerWidth);
+            const imgwidget = new ImageWidget(this, imageParser.galleryPages[numOfPage], imageParser.galleryPages[numOfPage].images[index], i, readerContainer);
             imageWidgets.push(imgwidget);
             loadQueue.push([i - startIndex, imgwidget])
         }
@@ -1197,7 +1205,24 @@ class WebStructure {
         this.loadQueue = loadQueue;
         this.galleryPages = imageParser.galleryPages;
         container.parentElement.insertBefore(readerContainer, container);
-        container.parentElement.removeChild(container)
+        container.parentElement.removeChild(container);
+        this.listenResize()
+    }
+
+    listenResize() {
+        let timer = null;
+        const resize = () => {
+            clearTimeout(timer);
+            timer = setTimeout(this.updateImageAreas.bind(this), 100)
+        };
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", resize)
+    }
+
+    updateImageAreas() {
+        for (let imageWidget of this.imageWidgets) {
+            imageWidget.updateArea()
+        }
     }
 
     updatePosAfter(index) {
