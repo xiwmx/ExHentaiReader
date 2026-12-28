@@ -153,7 +153,6 @@ function initReaderObject() {
     window.reader.info = {}
     window.reader.setting = document.getElementById('exReader')
     window.reader.touch = 0
-    window.reader.tag = {}
     window.reader.toolbar = {}
     window.reader.toolbar.show = false
     window.reader.scrollTop = window.pageYOffset
@@ -322,46 +321,6 @@ function reframeWebpage() {
     }
 }
 
-function translateTag() {
-    let tagBox = document.getElementsByClassName('gtl')
-    for (var i = 0; i < tagBox.length; i++) {
-        tagBox[i].classList.add('tag')
-    }
-    tagBox = document.getElementsByClassName('gtw')
-    for (var i = 0; i < tagBox.length; i++) {
-        tagBox[i].classList.add('tag')
-    }
-    tagBox = document.getElementsByClassName('gt')
-    for (var i = 0; i < tagBox.length; i++) {
-        tagBox[i].classList.add('tag')
-    }
-    tagBox = document.getElementsByClassName('tag')
-    for (let tagc of tagBox) {
-        const tag = tagc.getElementsByTagName('a')[0] ||  tagc
-        tagc.setAttribute('selected', false)
-        const tagName = tag.innerText
-        tag.innerText = window.reader.tag.dic[tagName] || tagName
-        tag.setAttribute('tagName', tagName)
-        tag.setAttribute('translateName', tag.innerText)
-        tagc.onclick = function () {
-            if (event && event.target != event.currentTarget) {
-                var tag = this.getElementsByTagName('a')[0]
-                if (window.reader.tag.selected == this) {
-                    tag.innerText = tag.getAttribute('translateName')
-                    window.reader.tag.selected = null
-                } else {
-                    tag.innerHTML = tag.getAttribute('tagName')
-                    if (window.reader.tag.selected) {
-                        var otag = window.reader.tag.selected.getElementsByTagName('a')[0]
-                        otag.innerText = otag.getAttribute('translateName')
-                    }
-                    window.reader.tag.selected = this
-                }
-            }
-        }
-    }
-}
-
 function rebuildTitleBar() {
     const titleBar = document.getElementsByClassName('gm')[0]
     const titleTopLeft = document.createElement('div')
@@ -473,7 +432,6 @@ function setStyle() {
 }
 
 const version = 1.3
-const currentTagDicVersion = 1.3
 var isOrigin = window.location.href.indexOf('originalReader=')
 if(isOrigin > -1){
     const href = window.location.href.split('&')
@@ -515,20 +473,9 @@ if(!isOrigin){
     }
 
     if (window.reader.info.isTranslate) {
-        window.reader.tag.dic = localStorage.getItem('tagDic')
-        window.reader.tag.dic = JSON.parse(window.reader.tag.dic)
-
-        if (window.reader.tag.dic && 'TAGDICVERSION' in window.reader.tag.dic && Number(window.reader.tag.dic['TAGDICVERSION']) >= currentTagDicVersion) {
-            // window.reader.tag.dic = JSON.parse(window.reader.tag.dic)
-            translateTag()
-        } else {
-            GET(window.reader.info.scriptUrl+'tag.json.js?' + parseInt(Date.parse(new Date()) / 1000),
-                function (data) {
-                    window.reader.tag.dic = data
-                    localStorage.setItem('tagDic', JSON.stringify(window.reader.tag.dic))
-                    translateTag()
-                }, 'jsonp')
-        }
+        const script = document.createElement("script")
+        script.src = window.reader.info.scriptUrl + "tag-translations.js"
+        document.head.appendChild(script)
     }
 
     if (document.location.href.indexOf('//exhentai.org/g/') > -1 || document.location.href.indexOf('//e-hentai.org/g/') > -1) {

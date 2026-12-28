@@ -1372,59 +1372,9 @@ class WebStructure {
     }
 
     translate() {
-        window.selectedTag = null;
-
-        function translateTag(tagDict) {
-            let tagBox = document.getElementsByClassName("gtl");
-            for (var i = 0; i < tagBox.length; i++) {
-                tagBox[i].classList.add("tag")
-            }
-            tagBox = document.getElementsByClassName("gtw");
-            for (var i = 0; i < tagBox.length; i++) {
-                tagBox[i].classList.add("tag")
-            }
-            tagBox = document.getElementsByClassName("gt");
-            for (var i = 0; i < tagBox.length; i++) {
-                tagBox[i].classList.add("tag")
-            }
-            tagBox = document.getElementsByClassName("tag");
-            for (let tagc of tagBox) {
-                const tag = tagc.getElementsByTagName("a")[0] || tagc;
-                tagc.setAttribute("selected", false);
-                const tagName = tag.innerText;
-                tag.innerText = tagDict[tagName] || tagName;
-                tag.setAttribute("tagName", tagName);
-                tag.setAttribute("translateName", tag.innerText);
-                tagc.onclick = function (event) {
-                    if (event && event.target != event.currentTarget) {
-                        var tag = this.getElementsByTagName("a")[0];
-                        if (window.selectedTag == this) {
-                            tag.innerText = tag.getAttribute("translateName");
-                            window.selectedTag = null
-                        } else {
-                            tag.innerHTML = tag.getAttribute("tagName");
-                            if (window.selectedTag) {
-                                var otag = window.selectedTag.getElementsByTagName("a")[0];
-                                otag.innerText = otag.getAttribute("translateName")
-                            }
-                            window.selectedTag = this
-                        }
-                    }
-                }
-            }
-        }
-
-        let tagDict = localStorage.getItem("tagDic");
-        tagDict = JSON.parse(tagDict);
-        if (tagDict && "TAGDICVERSION" in tagDict && Number(tagDict["TAGDICVERSION"]) >= CURRENT_TAG_DICT_VERSION) {
-            translateTag(tagDict)
-        } else {
-            GET.call(this, this.config.scriptUrl + "tag.json.js?" + parseInt(Date.parse(new Date) / 1e3), function (data) {
-                let tagDict = data;
-                localStorage.setItem("tagDic", JSON.stringify(tagDict));
-                translateTag(tagDict)
-            }, "jsonp")
-        }
+        const script = document.createElement("script");
+        script.src = this.config.scriptUrl + "tag-translations.js";
+        document.head.appendChild(script);
     }
 
     blankHyperlink() {
@@ -1550,7 +1500,6 @@ class ActionListener {
 
 print("Run Manakanemu/Exhentai Reader");
 var VERSION = 1.3;
-var CURRENT_TAG_DICT_VERSION = 1.3;
 var isLoadOrigin = window.location.href.indexOf("originalReader=") > -1;
 if (isLoadOrigin) {
     const href = window.location.href.split("&");

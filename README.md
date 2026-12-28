@@ -11,6 +11,12 @@
 * [6 已知问题](#6-已知问题)  
 
 
+### 标签翻译
+
+启用翻译后，阅读器从 [EhTagTranslation/Database](https://github.com/EhTagTranslation/Database/tree/release) 下载中文标签，仅在浏览器本地缓存标签名称和版本信息。数据由 EhTagTranslation 贡献者提供，遵循 [CC BY-NC-SA 3.0 中国大陆](https://github.com/EhTagTranslation/Database/blob/master/LICENSE.md) 许可。
+
+首次使用时下载完整文本库，之后每隔 24 小时在下次使用时检查版本，仅在版本变化时重新下载。更新失败时保留缓存，没有译名时显示原文。自托管时请将 `tag-translations.js` 与阅读器脚本放在同一目录。
+
 ### 0 更新  
 1、更新了[V2 Beta版](describe/README.md)，添加懒加载功能，可视化配置，UI优化等功能。尝鲜可以用如下代码替换旧版代码：
 

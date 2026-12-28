@@ -66,7 +66,7 @@ $(function () {
                     name:'标签翻译:',
                     value:'true',
                     attrName:'translate',
-                    tip:'开启后会将分类标签翻译为中文，不会翻译作者、角色等个性化标签。(注：中文翻译是我自己翻译的，如果觉得哪个标签翻译欠妥直接发issue即可)',
+                    tip:'使用 EhTagTranslation 将标签翻译为中文，每天自动检查一次更新。',
                     type:'switch',
                     active:'翻译',
                     inactive:'不翻译'
