@@ -13,8 +13,18 @@
 
 ### 0 更新  
 1、更新了[V2 Beta版](describe/README.md)，添加懒加载功能，可视化配置，UI优化等功能。尝鲜可以用如下代码替换旧版代码：
-```javascript:(function(){var s=document.createElement("script");s.setAttribute("id","exReader");s.setAttribute("src","https://manakanemu.github.io/ExHentaiReader/Reader_V2.min.js?");document.body.appendChild(s);}())```
-V2 电脑版和手机版使用同一个脚本。电脑上单击图片或按 `M` 可打开或收起菜单，按 `Esc` 可关闭菜单、设置或评论。手机上轻点图片即可打开菜单。选择 **Scroll** 可单列连续阅读，选择 **Book** 可每行并排显示两张图片，向下滚动继续阅读。浏览器会记住上次选择的布局。
+
+**手机版（Reader_V2）** 轻点图片打开菜单。图片默认适应屏幕宽度，双指放大后可左右移动。
+
+```javascript
+javascript:(function(){var s=document.createElement("script");s.id="exReader";s.src="https://xiwmx.github.io/ExHentaiReader/Reader_V2.min.js";document.body.appendChild(s);}())
+```
+
+**电脑版（Reader_V2_PC）** 单击图片或按 `M` 可打开或收起菜单，按 `Esc` 可关闭菜单、设置或评论。选择 **Scroll** 可单列连续阅读，选择 **Book** 可每行并排显示两张图片，向下滚动继续阅读。电脑版单独保存布局和设置。
+
+```javascript
+javascript:(function(){var s=document.createElement("script");s.id="exReader";s.src="https://xiwmx.github.io/ExHentaiReader/Reader_V2_PC.min.js";document.body.appendChild(s);}())
+```
 
 ### 1 使用效果
 **使用前：**  

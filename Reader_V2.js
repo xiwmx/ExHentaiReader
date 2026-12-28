@@ -394,7 +394,6 @@ class Config {
         this.fontSize = Number(fontSize);
         this.tagFontSize = Number(tagFontSize);
         this.lazyLoadingSize = Number(lazyLoadingSize);
-        this.layout = this.getLocalConfig("layout") === "book" ? "book" : "scroll";
         this.lineColor = lineColor;
         this.isTranslate = isTranslate === "true" || isTranslate === true ? true : false;
         this.isOpenBlank = isOpenBlank === "true" || isOpenBlank === true ? true : false;
@@ -453,7 +452,7 @@ class ImageWidget {
             throw new Error(`ImageWidget index:${index} do not match ImageMeta index:${imgInfo.index} `)
         }
         const blankImageUrl = "//ehgt.org/g/blank.gif";
-        const width = webStructure.imageWidth;
+        const width = getDeviceWidth();
         imgInfo.containerWidth = width;
         imgInfo.imageWidget = this;
         const height = width / imgInfo.width * imgInfo.height;
@@ -627,7 +626,7 @@ class ImageWidget {
     }
 
     updateArea() {
-        this.setWidth(this.webStructure.imageWidth);
+        this.setWidth(getDeviceWidth());
         this.callPosRefresh()
     }
 
@@ -1028,50 +1027,6 @@ class WebStructure {
         return jumpBox
     }
 
-    getLayoutControls() {
-        const group = document.createElement("div");
-        group.className = "reader-layout";
-        group.setAttribute("role", "group");
-        group.setAttribute("aria-label", "Reading layout");
-        for (const [layout, label] of [["scroll", "Scroll"], ["book", "Book"]]) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = label;
-            button.setAttribute("aria-pressed", this.config.layout === layout);
-            button.onclick = () => {
-                if (layout === this.config.layout) return;
-                this.switchLayout(layout);
-                for (const option of group.children) {
-                    option.setAttribute("aria-pressed", option === button)
-                }
-            };
-            group.appendChild(button)
-        }
-        return group
-    }
-
-    get columns() {
-        return this.config.layout === "book" ? 2 : 1
-    }
-
-    get imageWidth() {
-        return getDeviceWidth() / this.columns
-    }
-
-    switchLayout(layout) {
-        // Anchor the first visible row, including progress through a tall picture.
-        const anchor = this.imageWidgets.find(widget =>
-            widget.isShow && widget.imageContainer.getBoundingClientRect().bottom > 0);
-        const before = anchor && anchor.imageContainer.getBoundingClientRect();
-        this.config.change("layout", layout);
-        this.container.style.setProperty("--reader-columns", this.columns);
-        this.updateImageAreas();
-        if (before && before.top < 0) {
-            const after = anchor.imageContainer.getBoundingClientRect();
-            document.documentElement.scrollTop += after.top - before.top * after.height / before.height
-        }
-    }
-
     jumpToImage(imageIndex) {
         const information = this.galleryInformation;
         const imageNum = information.imageNum || 1;
@@ -1192,7 +1147,6 @@ class WebStructure {
             iconBox.appendChild(icon)
         }
         if (this.isGallery) {
-            bottomMenu.appendChild(this.getLayoutControls());
             bottomMenu.appendChild(this.getImageJumpDOM())
         }
         bottomMenu.appendChild(iconBox)
@@ -1248,8 +1202,6 @@ class WebStructure {
         const readerContainer = document.createElement("div");
         readerContainer.setAttribute("id", "gdt");
         readerContainer.style = containerStyle;
-        readerContainer.className = "reader-pages";
-        readerContainer.style.setProperty("--reader-columns", this.columns);
         this.container = readerContainer;
         const imageWidgets = [];
         const loadQueue = [];
@@ -1289,7 +1241,7 @@ class WebStructure {
     }
 
     updateImageAreas() {
-        const width = this.imageWidth;
+        const width = getDeviceWidth();
         for (let imageWidget of this.imageWidgets) {
             imageWidget.setWidth(width)
         }
@@ -1355,20 +1307,8 @@ class WebStructure {
         styleText += ".reader-menu-image-jump-slider{padding:15px;}";
         styleText += ".reader-menu-image-jump-label{display:inline-block;text-align:center;color:#f1f1f1;font-size:25px}";
         styleText += `
-            #gdt.reader-pages { display:grid; grid-template-columns:repeat(var(--reader-columns), minmax(0, 1fr)); gap:0; border:0 }
-            #gdt.reader-pages::before, #gdt.reader-pages::after { content:none }
-            #bottom-menu .reader-layout { display:flex; gap:4px; padding:4px; background:#24262c; border-radius:10px }
-            #bottom-menu .reader-layout button { cursor:pointer; border:0; border-radius:7px; padding:8px 24px; background:transparent; color:#eee; font:600 15px system-ui }
-            #bottom-menu .reader-layout button[aria-pressed=true] { background:#e1e8f4; color:#202532 }
             #bottom-menu .iconfont { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:30px; cursor:pointer }
             #bottom-menu .iconfont::after { content:attr(title); font:500 12px system-ui }
-            @media (hover:hover) and (pointer:fine) {
-                body #bottom-menu { height:160px }
-                #bottom-menu .reader-menu-image-jump, #bottom-menu .reader-menu-icon-box { max-width:780px }
-                #bottom-menu .iconfont { flex-direction:row; gap:8px; font-size:24px }
-                #bottom-menu .iconfont::after { font-size:14px }
-                #bottom-menu .reader-menu-image-jump-label { font-size:16px }
-            }
         `;
         style.innerHTML = styleText;
         document.head.appendChild(style)
@@ -1520,23 +1460,6 @@ class ActionListener {
             }, 300)
         };
         const imageArea = document.getElementById("gdt");
-        let lastTouch = -Infinity;
-        imageArea.addEventListener("click", e => {
-            // Touch taps already use the delayed handler to allow double-tap zoom.
-            if (e.pointerType === "touch" || (!e.pointerType && performance.now() - lastTouch < 700)) return;
-            this.toggleMenu()
-        });
-        document.addEventListener("keydown", e => {
-            if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
-            if (e.key === "Escape") {
-                this.webStructure.hideMenu();
-                this.webStructure.hideConfig();
-                this.webStructure.hideComments()
-            } else if ((e.key === "m" || e.key === "M") && !e.target.isContentEditable &&
-                !e.target.closest?.("input, textarea, select")) {
-                this.toggleMenu()
-            }
-        });
         imageArea.ontouchstart = e => {
             this.isTouch = e.touches.length === 1;
             if (!this.isTouch) this.cancelTouch()
@@ -1546,7 +1469,6 @@ class ActionListener {
             this.cancelTouch()
         };
         imageArea.ontouchend = e => {
-            lastTouch = performance.now();
             if (this.isTouch) launchTouchEvent();
             this.isTouch = false
         }
