@@ -879,9 +879,7 @@ class WebStructure {
         const titleInfoDetail = document.createElement("div");
         const titleTag = document.createElement("div");
         const titleInfo = document.createElement("div");
-        const coverratio = 1 / 3;
         const coverImage = document.createElement("img");
-        const coverCanvas = document.createElement("canvas");
         const title = document.getElementById("gn");
         const subTitle = document.getElementById("gj");
         const artInfo = document.getElementById("gd3");
@@ -895,7 +893,8 @@ class WebStructure {
         titleTag.appendChild(tag);
         titleInfo.appendChild(titleInfoDetail);
         titleBox.innerHTML = "";
-        titleBox.appendChild(coverImage);
+        titleBox.classList.add("reader-mobile-title");
+        titleInfoCover.appendChild(coverImage);
         titleBox.appendChild(titleBackgroud);
         titleBackgroud.appendChild(titleInfoCover);
         titleBackgroud.appendChild(titleInfo);
@@ -908,10 +907,12 @@ class WebStructure {
         titleTag.setAttribute("class", "reader-title-tag");
         titleInfo.setAttribute("class", "reader-title-info");
         horizontalLine.setAttribute("class", "reader-title-horizontalLine");
-        titleInfoCover.style = `height:${Math.floor(document.body.clientWidth * coverratio)}px;`;
-        titleBackgroud.style = `background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(51,51,51,0.9) ${Math.floor(document.body.clientWidth * coverratio)}px,rgba(51,51,51,1));`;
         tagAction.style.fontSize = config.fontSize.toString() + "pt";
-        coverImage.src = galleryInformation.cover;
+        if (galleryInformation.cover) {
+            coverImage.src = galleryInformation.cover
+        } else {
+            titleInfoCover.remove()
+        }
         if (document.getElementsByClassName("gpc")[0]) {
             document.getElementsByClassName("gpc")[0].style.display = "none"
         }
@@ -1283,7 +1284,7 @@ class WebStructure {
         print("resetting font size style ...");
         const config = configProxy.config;
         const tagStyle = new StyleProxy(".gtw,.gt,.gtl,.gt,.tag");
-        const fontStyle = new StyleProxy("h1#gn,h1#gj,loading-box,.tc,.reader-menu-config-font,.reader-info-detail-col td,#cdiv .c6");
+        const fontStyle = new StyleProxy(".reader-mobile-title #gn,.reader-mobile-title #gj,loading-box,.tc,.reader-menu-config-font,.reader-info-detail-col td,#cdiv .c6");
         const newTagStyle = new StyleProxy("input#newtagfield,input#newtagbutton");
         const biboxStyle = new StyleProxy("label input");
         const lineStyle = new StyleProxy(".reader-img-line");
@@ -1307,6 +1308,22 @@ class WebStructure {
         styleText += ".reader-menu-image-jump-slider{padding:15px;}";
         styleText += ".reader-menu-image-jump-label{display:inline-block;text-align:center;color:#f1f1f1;font-size:25px}";
         styleText += `
+            body .gm.reader-mobile-title {
+                min-width:0; box-sizing:border-box; background:#333;
+                -webkit-text-size-adjust:100%; text-size-adjust:100%
+            }
+            .reader-mobile-title .reader-title-top-cover {
+                height:min(40vw, 180px); background:linear-gradient(#202124, #333)
+            }
+            .reader-mobile-title .reader-title-cover-image {
+                position:static; display:block; width:100%; height:100%; object-fit:contain
+            }
+            .reader-mobile-title :is(#gn, #gj, #gd3, #gd4, #gdd, #taglist) {
+                box-sizing:border-box; min-width:0; max-width:100%
+            }
+            .reader-mobile-title :is(#gn, #gj) {
+                width:100%; margin:0; padding-inline:12px; line-height:1.35; overflow-wrap:anywhere
+            }
             #bottom-menu .iconfont { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:30px; cursor:pointer }
             #bottom-menu .iconfont::after { content:attr(title); font:500 12px system-ui }
         `;
