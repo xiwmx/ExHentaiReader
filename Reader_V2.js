@@ -28,6 +28,7 @@ function fitReaderViewport() {
     // Clip wide gallery content without intercepting native pinch zoom or panning.
     const root = document.documentElement;
     root.style.minWidth = "0";
+    document.body.classList.add("reader-mobile");
     document.body.style.minWidth = "0";
     document.body.style.overflowX = "clip";
     root.style.overflowX = "hidden";
@@ -1308,6 +1309,17 @@ class WebStructure {
         styleText += ".reader-menu-image-jump-slider{padding:15px;}";
         styleText += ".reader-menu-image-jump-label{display:inline-block;text-align:center;color:#f1f1f1;font-size:25px}";
         styleText += `
+            .reader-mobile #nb, .reader-mobile #dp, .reader-mobile div.dp {
+                box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+                height:auto; max-height:none; white-space:normal; overflow-wrap:anywhere;
+                -webkit-text-size-adjust:100%; text-size-adjust:100%
+            }
+            .reader-mobile #nb {
+                flex-wrap:wrap; justify-content:center; gap:4px 10px; padding:6px 8px;
+                font-size:13px; line-height:1.6
+            }
+            .reader-mobile #nb > div { padding:0 0 0 7px; max-width:100%; box-sizing:border-box }
+            .reader-mobile #dp, .reader-mobile div.dp { padding:4px 8px; font-size:12px; line-height:1.6 }
             body .gm.reader-mobile-title {
                 min-width:0; box-sizing:border-box; background:#333;
                 -webkit-text-size-adjust:100%; text-size-adjust:100%
