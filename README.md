@@ -26,7 +26,7 @@
 javascript:(function(){var s=document.createElement("script");s.id="exReader";s.src="https://xiwmx.github.io/ExHentaiReader/Reader_V2.min.js";document.body.appendChild(s);}())
 ```
 
-**电脑版（Reader_V2_PC）** 单击图片或按 `M` 可打开或收起菜单，按 `Esc` 可关闭菜单、设置或评论。选择 **Scroll** 可单列连续阅读，选择 **Book** 可每行并排显示两张图片，向下滚动继续阅读。电脑版单独保存布局和设置。
+**电脑版（Reader_V2_PC）** 在画廊列表页运行书签即可双列浏览，窗口宽度不超过 760px 时显示单列。画廊链接默认在新标签页打开，可在阅读器设置中关闭。单击图片或按 `M` 可打开或收起菜单，按 `Esc` 可关闭菜单、设置或评论。选择 **Scroll** 可单列连续阅读，选择 **Book** 可每行并排显示两张图片，向下滚动继续阅读。**Book** 模式下可选择 **Right to left**（默认从右到左）或 **Left to right**（从左到右），阅读方向会自动保存。勾选 **Snap to center** 可在滚动停止后自动将当前图片或双页居中。此选项默认关闭，开启后会自动保存。图片默认按窗口高度的 90% 显示（**90% height**），宽图会缩小以适应列宽。可在布局旁的下拉菜单中按窗口高度的 50% 至 200% 调整图片大小，或选择 **Fit width** 铺满列宽。电脑版单独保存布局和设置。
 
 ```javascript
 javascript:(function(){var s=document.createElement("script");s.id="exReader";s.src="https://xiwmx.github.io/ExHentaiReader/Reader_V2_PC.min.js";document.body.appendChild(s);}())

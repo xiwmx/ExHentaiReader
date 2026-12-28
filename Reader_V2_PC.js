@@ -360,6 +360,9 @@ class ImageParser {
     }
 }
 
+const desktopImageSizes = ["50", "75", "90", "100", "110", "125", "150", "200", "width"];
+const bookDividerWidth = 2;
+
 class Config {
     constructor(scriptDOM) {
         print("reading config ...");
@@ -368,7 +371,7 @@ class Config {
         const isTranslate = this.getLocalConfig("isTranslate") || scriptDOM.getAttribute("translate") || "true";
         const isOpenBlank = this.getLocalConfig("isOpenBlank") || scriptDOM.getAttribute("openBlank") || "true";
         const fontSize = this.getLocalConfig("fontSize") || eval(scriptDOM.getAttribute("fontsize")) || 9;
-        const lineColor = this.getLocalConfig("lineColor") || eval(scriptDOM.getAttribute("line-color")) || "rgb(20,20,20)";
+        const lineColor = this.getLocalConfig("lineColor") || eval(scriptDOM.getAttribute("line-color")) || "#58bfff";
         const tagFontSize = this.getLocalConfig("tagFontSize") || eval(scriptDOM.getAttribute("tag-fontsize")) || 9;
         const lazyLoadingSize = this.getLocalConfig("lazyLoadingSize") || eval(scriptDOM.getAttribute("lazy-loadingsize")) || 5;
         const isInfiniteLoading = this.getLocalConfig("isInfiniteLoading").toString() || true;
@@ -376,6 +379,10 @@ class Config {
         this.tagFontSize = Number(tagFontSize);
         this.lazyLoadingSize = Number(lazyLoadingSize);
         this.layout = this.getLocalConfig("layout") === "book" ? "book" : "scroll";
+        this.bookDirection = this.getLocalConfig("bookDirection") === "ltr" ? "ltr" : "rtl";
+        this.snapToCenter = this.getLocalConfig("snapToCenter") === "true";
+        const imageSize = this.getLocalConfig("imageSize");
+        this.imageSize = desktopImageSizes.includes(imageSize) ? imageSize : "90";
         this.lineColor = lineColor;
         this.isTranslate = isTranslate === "true" || isTranslate === true ? true : false;
         this.isOpenBlank = isOpenBlank === "true" || isOpenBlank === true ? true : false;
@@ -425,7 +432,12 @@ class Config {
     loadConfig() {
         // Import existing preferences once, then save desktop changes separately.
         const saved = localStorage.getItem("ReaderConfigPC") ?? localStorage.getItem("ReaderConfig");
-        this._config = JSON.parse(saved || "{}")
+        this._config = JSON.parse(saved || "{}");
+        // Earlier builds automatically saved the dark default on first run.
+        if (!this._config.dividerColorUpdated && this._config.lineColor === "rgb(20,20,20)") {
+            delete this._config.lineColor
+        }
+        this.dividerColorUpdated = true
     }
 }
 
@@ -435,20 +447,16 @@ class ImageWidget {
             throw new Error(`ImageWidget index:${index} do not match ImageMeta index:${imgInfo.index} `)
         }
         const blankImageUrl = "//ehgt.org/g/blank.gif";
-        const width = webStructure.imageWidth;
-        imgInfo.containerWidth = width;
         imgInfo.imageWidget = this;
-        const height = width / imgInfo.width * imgInfo.height;
         const container = document.createElement("div");
         container.className = "image-container";
-        container.style.width = `${width}px`;
         const loadingBox = document.createElement("div");
         loadingBox.className = "loading-box";
         const img = document.createElement("img");
         img.setAttribute("id", "img" + index);
         img.setAttribute("name", "anchor" + index);
         img.setAttribute("order", index);
-        img.setAttribute("style", `display:none;width:${width}px;height:${height}px;border:0px;`);
+        img.setAttribute("style", "display:none;border:0px;");
         img.setAttribute("class", "reader-img");
         img.setAttribute("src", blankImageUrl);
         img.onerror = e => {
@@ -496,7 +504,7 @@ class ImageWidget {
         this.imgLine = line;
         this.loadingBox = loadingBox;
         this.imageContainer = container;
-        this.containerWidth = width;
+        this.setSize(webStructure.imageWidth, webStructure.imageHeight);
         this.blankImageUrl = blankImageUrl;
         this.pos = getOffsetTopByBody(this.img) || -1;
         this._waitingTime = 2e3
@@ -609,12 +617,14 @@ class ImageWidget {
     }
 
     updateArea() {
-        this.setWidth(this.webStructure.imageWidth);
+        this.setSize(this.webStructure.imageWidth, this.webStructure.imageHeight);
         this.callPosRefresh()
     }
 
-    setWidth(width) {
-        const height = width / this.imgInfo.width * this.imgInfo.height;
+    setSize(maxWidth, maxHeight) {
+        const ratio = this.imgInfo.width / this.imgInfo.height;
+        const height = Math.min(maxHeight, maxWidth / ratio);
+        const width = height * ratio;
         this.containerWidth = width;
         this.imgInfo.containerWidth = width;
         this.img.style.height = `${height}px`;
@@ -861,9 +871,7 @@ class WebStructure {
         const titleInfoDetail = document.createElement("div");
         const titleTag = document.createElement("div");
         const titleInfo = document.createElement("div");
-        const coverratio = 1 / 3;
         const coverImage = document.createElement("img");
-        const coverCanvas = document.createElement("canvas");
         const title = document.getElementById("gn");
         const subTitle = document.getElementById("gj");
         const artInfo = document.getElementById("gd3");
@@ -877,7 +885,8 @@ class WebStructure {
         titleTag.appendChild(tag);
         titleInfo.appendChild(titleInfoDetail);
         titleBox.innerHTML = "";
-        titleBox.appendChild(coverImage);
+        titleBox.classList.add("reader-header");
+        titleInfoCover.appendChild(coverImage);
         titleBox.appendChild(titleBackgroud);
         titleBackgroud.appendChild(titleInfoCover);
         titleBackgroud.appendChild(titleInfo);
@@ -890,8 +899,7 @@ class WebStructure {
         titleTag.setAttribute("class", "reader-title-tag");
         titleInfo.setAttribute("class", "reader-title-info");
         horizontalLine.setAttribute("class", "reader-title-horizontalLine");
-        titleInfoCover.style = `height:${Math.floor(document.body.clientWidth * coverratio)}px;`;
-        titleBackgroud.style = `background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(51,51,51,0.9) ${Math.floor(document.body.clientWidth * coverratio)}px,rgba(51,51,51,1));`;
+        coverImage.alt = "";
         tagAction.style.fontSize = config.fontSize.toString() + "pt";
         coverImage.src = galleryInformation.cover;
         if (document.getElementsByClassName("gpc")[0]) {
@@ -1014,6 +1022,13 @@ class WebStructure {
         group.className = "reader-layout";
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", "Reading layout");
+        const direction = document.createElement("select");
+        direction.setAttribute("aria-label", "Book reading direction");
+        direction.add(new Option("Left to right", "ltr"));
+        direction.add(new Option("Right to left", "rtl"));
+        direction.value = this.config.bookDirection;
+        direction.hidden = this.config.layout !== "book";
+        direction.onchange = () => this.changeView("bookDirection", direction.value);
         for (const [layout, label] of [["scroll", "Scroll"], ["book", "Book"]]) {
             const button = document.createElement("button");
             button.type = "button";
@@ -1021,32 +1036,129 @@ class WebStructure {
             button.setAttribute("aria-pressed", this.config.layout === layout);
             button.onclick = () => {
                 if (layout === this.config.layout) return;
-                this.switchLayout(layout);
-                for (const option of group.children) {
+                this.changeView("layout", layout);
+                direction.hidden = layout !== "book";
+                for (const option of group.querySelectorAll("button")) {
                     option.setAttribute("aria-pressed", option === button)
                 }
             };
             group.appendChild(button)
         }
+        group.appendChild(direction);
+        const size = document.createElement("select");
+        size.setAttribute("aria-label", "Image size");
+        for (const value of desktopImageSizes) {
+            const label = value === "width" ? "Fit width" : value === "100" ? "Fit height" : `${value}% height`;
+            size.add(new Option(label, value))
+        }
+        size.value = this.config.imageSize;
+        size.onchange = () => this.changeView("imageSize", size.value);
+        group.appendChild(size);
+        const snapLabel = document.createElement("label");
+        const snap = document.createElement("input");
+        snap.type = "checkbox";
+        snap.checked = this.config.snapToCenter;
+        snap.onchange = () => {
+            this.config.change("snapToCenter", snap.checked);
+            this.applyPageLayout()
+        };
+        snapLabel.append(snap, "Snap to center");
+        group.appendChild(snapLabel);
         return group
     }
 
-    get columns() {
-        return this.config.layout === "book" ? 2 : 1
-    }
-
     get imageWidth() {
-        return getDeviceWidth() / this.columns
+        const width = getDeviceWidth();
+        return this.config.layout === "book" ? (width - bookDividerWidth) / 2 : width
     }
 
-    switchLayout(layout) {
+    get imageHeight() {
+        return this.config.imageSize === "width" ? Infinity : window.innerHeight * Number(this.config.imageSize) / 100
+    }
+
+    changeView(key, value) {
+        this.config.change(key, value);
+        this.updateImageAreas()
+    }
+
+    applyPageLayout() {
+        // Leave enough scroll range to center even a short final page.
+        this.container.style.paddingBottom = this.config.snapToCenter ? "50vh" : "0";
+        this.container.dataset.layout = this.config.layout;
+        this.container.dir = this.config.layout === "book" ? this.config.bookDirection : "ltr";
+        this.snapPosition = document.documentElement.scrollTop;
+        this.scheduleSnap()
+    }
+
+    scheduleSnap() {
+        clearTimeout(this.snapTimer);
+        cancelAnimationFrame(this.snapFrame);
+        if (!this.config.snapToCenter) return;
+        this.snapTimer = setTimeout(() => this.centerPage(), 80)
+    }
+
+    centerPage() {
+        const root = document.documentElement;
+        const start = root.scrollTop;
+        const travel = start - this.snapPosition;
+        this.snapPosition = start;
+        const center = root.clientHeight / 2;
+        if (this.container.getBoundingClientRect().top > center) return;
+
+        // Both pages in a spread share the same grid row and bottom edge.
+        const visibleCount = this.imageWidgets.length - this.loadQueue.length;
+        let low = 0, high = visibleCount - 1;
+        if (high < 0) return;
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if (this.imageWidgets[mid].imageContainer.getBoundingClientRect().bottom < center) low = mid + 1;
+            else high = mid
+        }
+        const snapDistance = (index, row) => {
+            const height = row.height - this.imageWidgets[index].imgLine.offsetHeight;
+            // Leave oversized pages free to scroll between their top and bottom edges.
+            const excess = Math.max(0, height / 2 - center);
+            const offset = row.top + height / 2 - center;
+            return offset - Math.max(-excess, Math.min(excess, offset))
+        };
+        const row = this.imageWidgets[low].imageContainer.getBoundingClientRect();
+        let distance = snapDistance(low, row);
+        // A short gesture can turn one spread. Don't skip another after a long scroll.
+        const previousCenter = center - travel;
+        if (previousCenter >= row.top && previousCenter < row.bottom &&
+            Math.abs(travel) >= 40 && distance * Math.sign(travel) <= -40) {
+            const stride = this.config.layout === "book" ? 2 : 1;
+            const next = low + Math.sign(travel) * stride;
+            if (next < 0) return; // Allow scrolling back to the gallery header.
+            if (next < visibleCount) {
+                distance = snapDistance(next, this.imageWidgets[next].imageContainer.getBoundingClientRect())
+            }
+        }
+        if (Math.abs(distance) < 1) return;
+
+        const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 550;
+        const began = performance.now();
+        const animate = now => {
+            const t = duration ? Math.min(1, Math.max(0, now - began) / duration) : 1;
+            root.scrollTop = start + distance * (1 - Math.cos(Math.PI * t)) / 2;
+            this.snapPosition = root.scrollTop;
+            if (t < 1) this.snapFrame = requestAnimationFrame(animate)
+        };
+        this.snapFrame = requestAnimationFrame(animate)
+    }
+
+    updateImageAreas() {
         // Anchor the first visible row, including progress through a tall picture.
         const anchor = this.imageWidgets.find(widget =>
             widget.isShow && widget.imageContainer.getBoundingClientRect().bottom > 0);
         const before = anchor && anchor.imageContainer.getBoundingClientRect();
-        this.config.change("layout", layout);
-        this.container.style.setProperty("--reader-columns", this.columns);
-        this.updateImageAreas();
+        this.applyPageLayout();
+        const width = this.imageWidth;
+        const height = this.imageHeight;
+        for (const widget of this.imageWidgets) {
+            widget.setSize(width, height)
+        }
+        this.updatePosAfter(this.startIndex);
         if (before && before.top < 0) {
             const after = anchor.imageContainer.getBoundingClientRect();
             document.documentElement.scrollTop += after.top - before.top * after.height / before.height
@@ -1230,8 +1342,8 @@ class WebStructure {
         readerContainer.setAttribute("id", "gdt");
         readerContainer.style = containerStyle;
         readerContainer.className = "reader-pages";
-        readerContainer.style.setProperty("--reader-columns", this.columns);
         this.container = readerContainer;
+        this.applyPageLayout();
         const imageWidgets = [];
         const loadQueue = [];
         const startIndex = imageParser.startIndex
@@ -1249,32 +1361,26 @@ class WebStructure {
         this.galleryPages = imageParser.galleryPages;
         container.parentElement.insertBefore(readerContainer, container);
         container.parentElement.removeChild(container);
+        window.addEventListener("scroll", () => {
+            // Ignore our own animation frames, but yield to manual scrolling.
+            if (this.config.snapToCenter && document.documentElement.scrollTop !== this.snapPosition) {
+                this.scheduleSnap()
+            }
+        }, { passive: true });
+        window.addEventListener("wheel", () => {
+            if (this.config.snapToCenter) this.scheduleSnap()
+        }, { passive: true });
         this.listenResize()
     }
 
     listenResize() {
-        let layoutWidth = getDeviceWidth();
         let timer = null;
         const resize = () => {
             clearTimeout(timer);
-            timer = setTimeout(() => {
-                // Mobile browser bars change viewport height while scrolling.
-                const width = getDeviceWidth();
-                if (width === layoutWidth) return;
-                layoutWidth = width;
-                this.updateImageAreas()
-            }, 100)
+            timer = setTimeout(() => this.updateImageAreas(), 100)
         };
         window.addEventListener("resize", resize);
         window.addEventListener("orientationchange", resize)
-    }
-
-    updateImageAreas() {
-        const width = this.imageWidth;
-        for (let imageWidget of this.imageWidgets) {
-            imageWidget.setWidth(width)
-        }
-        this.updatePosAfter(this.startIndex)
     }
 
     updatePosAfter(index) {
@@ -1315,7 +1421,8 @@ class WebStructure {
         const fontStyle = new StyleProxy("h1#gn,h1#gj,loading-box,.tc,.reader-menu-config-font,.reader-info-detail-col td,#cdiv .c6");
         const newTagStyle = new StyleProxy("input#newtagfield,input#newtagbutton");
         const biboxStyle = new StyleProxy("label input");
-        const lineStyle = new StyleProxy(".reader-img-line");
+        const divider = '#gdt.reader-pages[data-layout="book"] .image-container:nth-child(even)::before';
+        const lineStyle = new StyleProxy(`.reader-img-line, ${divider}`);
         configProxy.bindStyleProxy("tagFontSize", tagStyle, "font-size", "pt");
         configProxy.bindStyleProxy("fontSize", fontStyle, "font-size", "pt");
         configProxy.bindStyleProxy("fontSize", newTagStyle, "font-size");
@@ -1325,7 +1432,6 @@ class WebStructure {
         configProxy.updateStyleProxy();
         const style = document.createElement("style");
         let styleText = "";
-        styleText += "#gn,#gj{text-overflow: ellipsis;white-space: nowrap;overflow: hidden;cursor:pointer;}";
         styleText += "input#newtagfield,input#newtagbutton{line-height:normal;}";
         styleText += "input#newtagfield{width:70%;}";
         styleText += "input#newtagbutton{width:auto;}";
@@ -1336,9 +1442,37 @@ class WebStructure {
         styleText += ".reader-menu-image-jump-slider{padding:15px;}";
         styleText += ".reader-menu-image-jump-label{display:inline-block;text-align:center;color:#f1f1f1;font-size:25px}";
         styleText += `
-            #gdt.reader-pages { display:grid; grid-template-columns:repeat(var(--reader-columns), minmax(0, 1fr)); gap:0; border:0 }
+            body .gm.reader-header { min-width:0; max-width:900px; margin:0 auto; background:#333 }
+            .reader-header .reader-title-top-cover { height:clamp(72px, 15vh, 150px) }
+            .reader-header .reader-title-cover-image {
+                left:0; height:100%; object-fit:cover; object-position:center 20%;
+                mask-image:linear-gradient(to bottom, black 30%, transparent);
+            }
+            .reader-header .reader-title-top-detail { padding:4px 0 }
+            .reader-header .reader-title-top-detail :is(#gn, #gj) {
+                margin:0; padding:2px 16px; text-align:center; font-weight:400; line-height:1.35;
+                white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:anywhere; cursor:pointer;
+            }
+            .reader-header #gj { font-weight:300; color:#ccc }
+            .reader-header #gj:empty { display:none }
+            .reader-header .reader-title-top-detail #gd3, .reader-header .reader-title-tag { box-sizing:border-box; padding:6px 16px }
+            .reader-header .reader-title-horizontalLine { margin:0 auto }
+            #gdt.reader-pages { display:grid; grid-template-columns:minmax(0, 1fr); gap:0; border:0 }
             #gdt.reader-pages::before, #gdt.reader-pages::after { content:none }
-            #bottom-menu .reader-layout { display:flex; gap:4px; padding:4px; background:#24262c; border-radius:10px }
+            #gdt.reader-pages[data-layout="book"] {
+                grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:${bookDividerWidth}px;
+            }
+            ${divider} {
+                content:""; position:absolute; top:0; bottom:0; inset-inline-end:100%;
+                width:${bookDividerWidth}px; pointer-events:none;
+            }
+            #gdt.reader-pages .image-container { justify-self:center }
+            #gdt.reader-pages[data-layout="book"] .image-container:nth-child(odd) { justify-self:end }
+            #gdt.reader-pages[data-layout="book"] .image-container:nth-child(even) { justify-self:start }
+            #bottom-menu .reader-layout select { cursor:pointer; padding:4px; border-radius:7px; color:#eee; background:#343640; font:15px system-ui }
+            #bottom-menu .reader-layout label { display:flex; align-items:center; gap:6px; padding:0 10px; color:#eee; font:15px system-ui; cursor:pointer; white-space:nowrap }
+            #bottom-menu .reader-layout input { margin:0; accent-color:#58bfff; cursor:pointer }
+            #bottom-menu .reader-layout { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; padding:4px; background:#24262c; border-radius:10px }
             #bottom-menu .reader-layout button { cursor:pointer; border:0; border-radius:7px; padding:8px 24px; background:transparent; color:#eee; font:600 15px system-ui }
             #bottom-menu .reader-layout button[aria-pressed=true] { background:#e1e8f4; color:#202532 }
             body #bottom-menu { height:160px }
@@ -1385,24 +1519,61 @@ class WebStructure {
         document.head.appendChild(script);
     }
 
-    blankHyperlink() {
-        const links = document.getElementsByTagName("a");
-        if (links.length < 1) {
-            requestAnimationFrame(this.blankHyperlink)
-        } else {
-            let sum = 0;
-            for (let a of links) {
-                if (/(ex|e-)hentai.org\/g\//.test(a.href)) {
-                    sum++;
-                    a.target = "_blank"
-                }
+    initGalleryLinks() {
+        // Capture activation so newly inserted results and keyboard clicks work too.
+        document.addEventListener("click", event => {
+            if (!this.config.isOpenBlank) return;
+            const link = event.target.closest("a[href]");
+            if (!link || !/^https?:\/\/(?:ex|e-)hentai\.org\/g\//i.test(link.href)) return;
+            link.target = "_blank"
+        }, true)
+    }
+
+    initGalleryList() {
+        const style = document.createElement("style");
+        style.textContent = `
+            table.itg { display:block; width:100% }
+            table.itg > tbody, div.itg {
+                display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;
             }
-            if (!sum) {
-                requestAnimationFrame(this.blankHyperlink)
-            } else {
-                print("blank hyperlink")
+            table.itg > tbody > tr, div.itg > div { grid-column:1 / -1 }
+            table.itg > tbody > tr:has(a[href*="/g/"]), div.itg > div.gl1t {
+                grid-column:auto; box-sizing:border-box; min-width:0; width:100%; margin:0;
             }
-        }
+            table.itg > tbody > tr:has(a[href*="/g/"]) {
+                display:flex; align-items:center; flex-wrap:wrap; padding:6px; gap:4px;
+            }
+            table.itg > tbody > tr > td:has(.glink) {
+                flex:1 1 180px; min-width:0; width:auto;
+            }
+            /* Extended view: cover and metadata above the full-width details link. */
+            table.itg > tbody > tr:has(> td.gl2e) {
+                display:grid; grid-template-columns:auto minmax(0, 1fr);
+            }
+            table.itg td.gl2e, table.itg td.gl2e > div { display:contents }
+            table.itg td.gl2e > div > a { grid-column:1 / -1 }
+            table.itg td.gl2e .gl3e {
+                grid-area:1 / 2;
+                display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+                gap:4px; width:auto; min-width:0; max-width:none; padding:4px 0;
+            }
+            table.itg td.gl2e > div > a, table.itg .glname > div {
+                min-width:0; max-width:100%; box-sizing:border-box;
+            }
+            table.itg .glname .glink, div.itg .glink {
+                white-space:normal; overflow-wrap:anywhere; height:auto; max-height:none;
+            }
+            table.itg .gl4e table { width:100%; table-layout:fixed }
+            table.itg .gl4e .tc { width:30%; overflow-wrap:anywhere }
+            table.itg .gl4e :is(.gt, .gtl, .gtw) {
+                max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; height:auto;
+            }
+            div.itg > div.gl1t { display:flex; flex-direction:column; align-items:center }
+            @media (max-width:760px) {
+                table.itg > tbody, div.itg { grid-template-columns:minmax(0, 1fr) }
+            }
+        `;
+        document.head.appendChild(style)
     }
 }
 
@@ -1541,9 +1712,8 @@ if (!isLoadOrigin) {
     var configProxy = new ConfigProxy(config);
     GalleryInformation.init().then(function(galleryInformation) {
         var webStructure = new WebStructure(configProxy, galleryInformation);
-        if (config.isOpenBlank && /e(x|-)hentai.org\/($|tag|\?)/.test(document.location.href)) {
-            webStructure.blankHyperlink()
-        }
+        webStructure.initGalleryLinks();
+        if (!webStructure.isGallery) webStructure.initGalleryList();
         if (config.isTranslate) {
             webStructure.translate()
         }
