@@ -606,17 +606,13 @@ class ImageWidget {
     }
 
     updateArea() {
-        const display = this.img.style.display;
-        this.img.style.display = "none";
-        const containerWidth = getDeviceWidth();
-        const width = containerWidth;
-        const height = containerWidth / this.imgInfo.width * this.imgInfo.height;
-        this.containerWidth = containerWidth;
-        this.imgInfo.containerWidth = containerWidth;
+        const width = getDeviceWidth();
+        const height = width / this.imgInfo.width * this.imgInfo.height;
+        this.containerWidth = width;
+        this.imgInfo.containerWidth = width;
         this.img.style.height = `${height}px`;
         this.img.style.width = `${width}px`;
         this.imageContainer.style.width = `${width}px`;
-        this.img.style.display = display;
         this.callPosRefresh()
     }
 
@@ -1210,10 +1206,17 @@ class WebStructure {
     }
 
     listenResize() {
+        let layoutWidth = getDeviceWidth();
         let timer = null;
         const resize = () => {
             clearTimeout(timer);
-            timer = setTimeout(this.updateImageAreas.bind(this), 100)
+            timer = setTimeout(() => {
+                // Mobile browser bars change viewport height while scrolling.
+                const width = getDeviceWidth();
+                if (width === layoutWidth) return;
+                layoutWidth = width;
+                this.updateImageAreas()
+            }, 100)
         };
         window.addEventListener("resize", resize);
         window.addEventListener("orientationchange", resize)
