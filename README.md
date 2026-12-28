@@ -14,6 +14,8 @@
 ### 0 更新  
 1、更新了[V2 Beta版](describe/README.md)，添加懒加载功能，可视化配置，UI优化等功能。尝鲜可以用如下代码替换旧版代码：
 ```javascript:(function(){var s=document.createElement("script");s.setAttribute("id","exReader");s.setAttribute("src","https://manakanemu.github.io/ExHentaiReader/Reader_V2.min.js?");document.body.appendChild(s);}())```
+V2 电脑版和手机版使用同一个脚本。电脑上单击图片或按 `M` 可打开或收起菜单，按 `Esc` 可关闭菜单、设置或评论。手机上轻点图片即可打开菜单。选择 **Scroll** 可单列连续阅读，选择 **Book** 可每行并排显示两张图片，向下滚动继续阅读。浏览器会记住上次选择的布局。
+
 ### 1 使用效果
 **使用前：**  
 <img align=center src='https://raw.githubusercontent.com/manakanemu/ExHentaiReader/master/describe/1.jpg' width='220px' height='480px'>  
